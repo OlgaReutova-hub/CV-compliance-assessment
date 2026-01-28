@@ -17,6 +17,28 @@ st.set_page_config(
     layout="wide"
 )
 
+# ===== GOOGLE ANALYTICS =====
+def inject_ga(measurement_id):
+    if st.session_state.get("_ga_injected"):
+        return
+    components.html(
+        f"""
+        <script async src="https://www.googletagmanager.com/gtag/js?id={measurement_id}"></script>
+        <script>
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){{dataLayer.push(arguments);}}
+          gtag('js', new Date());
+          gtag('config', '{measurement_id}');
+        </script>
+        """,
+        height=0,
+    )
+    st.session_state["_ga_injected"] = True
+
+inject_ga("G-2XKXTRDV2P")
+# ===== /GOOGLE ANALYTICS =====
+
+
 # CSS для адаптивного дизайна
 st.markdown("""
     <style>
@@ -274,3 +296,4 @@ if st.button("Оценить соответствие", type="primary", use_cont
             st.markdown("---")
             st.markdown("### Результат анализа")
             st.markdown(result)
+
