@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 import requests
 from bs4 import BeautifulSoup
 import openai
@@ -296,4 +297,5 @@ if st.button("Оценить соответствие", type="primary", use_cont
             st.markdown("---")
             st.markdown("### Результат анализа")
             st.markdown(result)
+
 
