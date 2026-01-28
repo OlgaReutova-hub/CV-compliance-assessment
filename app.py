@@ -33,7 +33,6 @@ gtag('config', '{GA_ID}', {{ 'send_page_view': true }});
 unsafe_allow_html=True
 )
 
-
 # CSS для адаптивного дизайна
 st.markdown("""
     <style>
@@ -291,6 +290,7 @@ if st.button("Оценить соответствие", type="primary", use_cont
             st.markdown("---")
             st.markdown("### Результат анализа")
             st.markdown(result)
+
 
 
 
