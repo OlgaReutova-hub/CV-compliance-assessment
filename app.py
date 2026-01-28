@@ -1,5 +1,4 @@
 import streamlit as st
-import streamlit.components.v1 as components
 import requests
 from bs4 import BeautifulSoup
 import openai
@@ -18,26 +17,21 @@ st.set_page_config(
     layout="wide"
 )
 
-# ===== GOOGLE ANALYTICS =====
-def inject_ga(measurement_id):
-    if st.session_state.get("_ga_injected"):
-        return
-    components.html(
-        f"""
-        <script async src="https://www.googletagmanager.com/gtag/js?id={measurement_id}"></script>
-        <script>
-          window.dataLayer = window.dataLayer || [];
-          function gtag(){{dataLayer.push(arguments);}}
-          gtag('js', new Date());
-          gtag('config', '{measurement_id}');
-        </script>
-        """,
-        height=0,
-    )
-    st.session_state["_ga_injected"] = True
+GA_ID = "G-2XHXTRDV2P"
 
-inject_ga("G-2XKXTRDV2P")
-# ===== /GOOGLE ANALYTICS =====
+st.markdown(
+f"""
+<!-- Google Analytics -->
+<script async src="https://www.googletagmanager.com/gtag/js?id={GA_ID}"></script>
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag(){{dataLayer.push(arguments);}}
+gtag('js', new Date());
+gtag('config', '{GA_ID}', {{ 'send_page_view': true }});
+</script>
+""",
+unsafe_allow_html=True
+)
 
 
 # CSS для адаптивного дизайна
@@ -297,5 +291,6 @@ if st.button("Оценить соответствие", type="primary", use_cont
             st.markdown("---")
             st.markdown("### Результат анализа")
             st.markdown(result)
+
 
 
