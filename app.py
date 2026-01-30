@@ -17,6 +17,22 @@ st.set_page_config(
     layout="wide"
 )
 
+st.html("""
+<!-- Yandex.Metrika counter -->
+<script type="text/javascript">
+    (function(m,e,t,r,i,k,a){
+        m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
+        m[i].l=1*new Date();
+        for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
+        k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
+    })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=106518815', 'ym');
+
+    ym(106518815, 'init', {ssr:true, webvisor:true, clickmap:true, ecommerce:"dataLayer", referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});
+</script>
+<noscript><div><img src="https://mc.yandex.ru/watch/106518815" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
+<!-- /Yandex.Metrika counter -->
+""")
+
 # CSS для адаптивного дизайна
 st.markdown("""
     <style>
@@ -66,9 +82,11 @@ st.markdown("""
 st.title("Оценка соответствия резюме вакансии")
 
 # Инициализация OpenAI клиента
-@st.cache_resource
 def init_openai_client():
-    """Инициализация OpenAI клиента с прокси"""
+    """Инициализация OpenAI клиента с прокси (без кэширования для возможности обновления ключа)"""
+    # Перезагружаем переменные окружения при каждом вызове
+    load_dotenv(override=True)
+    
     api_key = os.getenv("OPENAI_API_KEY", "")
     proxy_url = os.getenv("PROXYAPI_URL", "https://api.proxyapi.ru/openai/v1")
     
@@ -91,10 +109,32 @@ def parse_webpage(url):
     """Парсит веб-страницу и извлекает текст"""
     try:
         headers = {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                          "AppleWebKit/537.36 (KHTML, like Gecko) "
+                          "Chrome/122.0.0.0 Safari/537.36",
+            "Accept-Language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+            "Accept-Encoding": "gzip, deflate, br",
+            "Connection": "keep-alive",
+            "Upgrade-Insecure-Requests": "1"
         }
-        response = requests.get(url, headers=headers, timeout=10)
-        response.raise_for_status()
+        
+        response = requests.get(
+            url,
+            headers=headers,
+            timeout=10
+        )
+        
+        # Проверяем статус код
+        if response.status_code != 200:
+            if response.status_code == 403:
+                return None, "Доступ запрещен (403). Сайт может блокировать автоматические запросы. Пожалуйста, скопируйте текст вакансии вручную."
+            elif response.status_code == 404:
+                return None, "Страница не найдена (404). Проверьте правильность ссылки."
+            elif response.status_code == 429:
+                return None, "Слишком много запросов (429). Попробуйте позже или вставьте текст вручную."
+            else:
+                return None, f"Ошибка загрузки страницы (код {response.status_code}). Попробуйте вставить текст вакансии вручную."
         
         soup = BeautifulSoup(response.content, 'html.parser')
         
@@ -107,10 +147,16 @@ def parse_webpage(url):
         # Очищаем от лишних пробелов
         text = re.sub(r'\s+', ' ', text)
         
-        return text
+        if not text or len(text.strip()) < 50:
+            return None, "Не удалось извлечь текст со страницы. Возможно, страница требует авторизации или использует JavaScript. Вставьте текст вакансии вручную."
+        
+        return text, None
+    except requests.exceptions.Timeout:
+        return None, "Превышено время ожидания. Сайт не отвечает. Попробуйте вставить текст вакансии вручную."
+    except requests.exceptions.ConnectionError:
+        return None, "Ошибка подключения. Проверьте интернет-соединение или вставьте текст вакансии вручную."
     except Exception as e:
-        st.error(f"Ошибка при парсинге страницы: {str(e)}")
-        return None
+        return None, f"Ошибка при парсинге страницы: {str(e)}. Попробуйте вставить текст вакансии вручную."
 
 # Функция для обработки Word файла
 def extract_text_from_docx(file):
@@ -142,27 +188,29 @@ def is_url(text):
 def get_vacancy_text(vacancy_input, vacancy_file):
     """Получает текст вакансии из различных источников"""
     if vacancy_file is not None:
-        return extract_text_from_docx(vacancy_file)
+        text = extract_text_from_docx(vacancy_file)
+        return text, None if text else "Ошибка при чтении файла вакансии."
     
     if vacancy_input:
         if is_url(vacancy_input):
             return parse_webpage(vacancy_input)
         else:
-            return vacancy_input
-    return None
+            return vacancy_input, None
+    return None, None
 
 # Функция для получения текста резюме
 def get_resume_text(resume_input, resume_file):
     """Получает текст резюме из различных источников"""
     if resume_file is not None:
-        return extract_text_from_docx(resume_file)
+        text = extract_text_from_docx(resume_file)
+        return text, None if text else "Ошибка при чтении файла резюме."
     
     if resume_input:
         if is_url(resume_input):
             return parse_webpage(resume_input)
         else:
-            return resume_input
-    return None
+            return resume_input, None
+    return None, None
 
 # Функция для анализа соответствия
 def analyze_match(vacancy_text, resume_text):
@@ -223,7 +271,8 @@ vacancy_input = st.text_area(
     "Описание вакансии",
     placeholder="Введите текст вакансии или ссылку на вакансию...",
     height=150,
-    label_visibility="collapsed"
+    label_visibility="collapsed",
+    help="ℹ️ Некоторые сайты (hh.ru и др.) могут ограничивать автоматический доступ. Если ссылка не обработалась — вставьте текст вакансии вручную."
 )
 
 vacancy_file = st.file_uploader(
@@ -256,14 +305,24 @@ st.markdown("---")
 # Кнопка оценки
 if st.button("Оценить соответствие", type="primary", use_container_width=True):
     # Получаем тексты
-    vacancy_text = get_vacancy_text(vacancy_input, vacancy_file)
-    resume_text = get_resume_text(resume_input, resume_file)
+    vacancy_text, vacancy_error = get_vacancy_text(vacancy_input, vacancy_file)
+    resume_text, resume_error = get_resume_text(resume_input, resume_file)
+    
+    # Обрабатываем ошибки парсинга
+    if vacancy_error:
+        st.error(f"⚠️ {vacancy_error}")
+        vacancy_text = None
+    if resume_error:
+        st.error(f"⚠️ {resume_error}")
+        resume_text = None
     
     # Проверяем наличие данных
     if not vacancy_text:
-        st.error("Пожалуйста, введите описание вакансии или загрузите файл.")
+        if not vacancy_error:  # Показываем общую ошибку только если не было специфической
+            st.error("Пожалуйста, введите описание вакансии или загрузите файл.")
     elif not resume_text:
-        st.error("Пожалуйста, введите резюме или загрузите файл.")
+        if not resume_error:  # Показываем общую ошибку только если не было специфической
+            st.error("Пожалуйста, введите резюме или загрузите файл.")
     else:
         # Анализируем соответствие
         result = analyze_match(vacancy_text, resume_text)
